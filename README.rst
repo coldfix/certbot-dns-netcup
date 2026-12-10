@@ -3,15 +3,11 @@ certbot-dns-netcup
 
 |Version| |License| |ImageSize|
 
-netcup_ DNS Authenticator plugin for certbot_.
+netcup_ DNS Authenticator plugin for certbot_ (>= v2.7).
 
 This plugin automates the process of completing a ``dns-01`` challenge by
 creating, and subsequently removing, ``TXT`` records. It supports both the
-the `CCP API`_ (legacy domains), or the new v1 `netcup API`_ (for CloudDNS).
-
-**Note:** This plugin requires certbot ≥ v2.7.
-
-If you need support for older certbot versions, check version 1.4.X and below.
+`CCP API`_ (legacy domains) and the new v1 `netcup API`_ (for CloudDNS).
 
 .. _netcup: https://www.netcup.de/
 .. _certbot: https://certbot.eff.org/
@@ -22,14 +18,12 @@ If you need support for older certbot versions, check version 1.4.X and below.
 Installation
 ------------
 
-Since this package acts as a plugin for certbot_, the installation method can
-vary depending on how certbot is installed.
+There are several installation options, depending on your preferences:
 
 pip
 ~~~
 
-The plugin can be installed along with certbot as a normal python package
-using::
+Install certbot + certbot-dns-netcup as a normal python package using::
 
     pip install certbot-dns-netcup
 
@@ -38,23 +32,19 @@ uv
 
 Install with ``uv`` as follows::
 
-    uv tool install certbot --with certbot_dns_netcup
+    uv tool install certbot --with certbot-dns-netcup
 
-or even run directly without prior installation::
+or run directly without prior installation::
 
-    uvx --from certbot --with git+https://github.com/coldfix/certbot-dns-netcup \
-        [...options...]
+    uvx --from certbot --with certbot-dns-netcup certbot [options...]
 
 snap
 ~~~~
 
-If certbot is installed as a snap, you'll have to install this plugin as
-follows::
+Install and connect certbot and certbot-dns-netcup as snaps::
 
+    sudo snap install --classic certbot
     sudo snap install certbot-dns-netcup
-
-Furthermore, the following seems to be required in order to connect the plugin
-to certbot::
 
     sudo snap set certbot trust-plugin-with-root=ok
     sudo snap connect certbot:plugin certbot-dns-netcup
@@ -64,56 +54,58 @@ docker
 
 The official docker image of this repository is available from
 `docker.io/coldfix/certbot-dns-netcup`_ or
-`ghcr.io/coldfix/certbot-dns-netcup`_.
-
-Accordingly, you can pull the image as follows::
+`ghcr.io/coldfix/certbot-dns-netcup`_, and can be pulled using either of::
 
     docker pull docker.io/coldfix/certbot-dns-netcup
 
-or::
-
     docker pull ghcr.io/coldfix/certbot-dns-netcup
 
-.. _docker.io/coldfix/certbot-dns-netcup: https://hub.docker.com/repository/docker/coldfix/certbot-dns-netcup
+.. _docker.io/coldfix/certbot-dns-netcup: https://hub.docker.com/r/coldfix/certbot-dns-netcup
 .. _ghcr.io/coldfix/certbot-dns-netcup: https://github.com/coldfix/certbot-dns-netcup/pkgs/container/certbot-dns-netcup
+
+or build the image from source using the included ``Dockerfile`` as follows::
+
+    docker build -t coldfix/certbot-dns-netcup .
+
+The image also works with rootless podman.
+
 
 Usage
 -----
 
-To acquire a single certificate for both ``example.com`` and
-``*.example.com``, waiting 1200 seconds (20min) for DNS propagation::
+The basic usage is as follows::
 
     certbot certonly \
       --authenticator dns-netcup \
-      --dns-netcup-credentials ~/.secrets/certbot/netcup.ini \
-      --dns-netcup-propagation-seconds 1200 \
-      --keep-until-expiring --non-interactive --expand \
-      --server https://acme-v02.api.letsencrypt.org/directory \
-      -d 'example.com' \
-      -d '*.example.com'
+      --dns-netcup-credentials /run/secrets/netcup.ini \
+      [options...]
 
-The parameters and the format of the credentials file are described below.
+Check ``certbot certonly --help`` for a list of general parameters accepted by
+certbot.
+
+The plugin-specific parameters and the format of the credentials file are
+described in the following. See `Usage Examples`_ for complete usage examples.
 
 
-Named Arguments
----------------
+Plugin options
+--------------
 
 To start using DNS authentication for netcup, pass the following arguments on
 certbot's command line:
 
 ======================================== =======================
-``--authenticator dns-netcup``           select the authenticator
-                                         plugin (Required)
+``--authenticator dns-netcup``           | Select the authenticator plugin.
+                                         | (Required)
 
-``--dns-netcup-credentials FILE``        netcup credentials_
-                                         INI file. (Required)
+``--dns-netcup-credentials FILE``        | Netcup credentials_ INI file.
+                                         | (Required)
 
-``--dns-netcup-propagation-seconds NUM`` | waiting time for DNS to propagate before asking
+``--dns-netcup-propagation-seconds NUM`` | Waiting time for DNS to propagate before asking
                                          | the ACME server to verify the DNS record.
                                          | (Default: 900, Recommended: >= 600)
 
 ``--dns-netcup-login-retries NUM``       | Number of login retry attempts in case the
-                                         | netcup API client session times out.
+                                         | legacy netcup API client session times out.
                                          | (Default: 3, Recommended: >= 1)
 
 ``--dns-netcup-zone-name DOMAIN``        | Zone name to operate on (often second-level-domain).
@@ -186,43 +178,121 @@ including for renewal, and cannot be silenced except by addressing the issue
 (e.g., by using a command like ``chmod 600`` to restrict access to the file).
 
 
+Usage examples
+--------------
+
+Host installation
+~~~~~~~~~~~~~~~~~
+
+To acquire a single certificate for both ``example.com`` and
+``*.example.com``, waiting 1200 seconds (20min) for DNS propagation::
+
+    certbot certonly \
+      --authenticator dns-netcup \
+      --dns-netcup-credentials ~/.secrets/certbot/netcup.ini \
+      --dns-netcup-propagation-seconds 1200 \
+      --keep-until-expiring --non-interactive --expand \
+      --server https://acme-v02.api.letsencrypt.org/directory \
+      --agree-tos --email webmaster@example.com \
+      -d 'example.com' \
+      -d '*.example.com'
+
 Docker
-------
+~~~~~~
 
-You can pull the latest version of the docker image directly from Docker Hub
-as follows::
-
-    docker pull coldfix/certbot-dns-netcup
-
-Alternatively, the docker image can be built from a local checkout and the
-included ``Dockerfile`` as follows::
-
-    docker build -t coldfix/certbot-dns-netcup .
-
-Once that's finished, the application can be run as follows::
+Run the container as follows::
 
     docker run --rm \
       -v /var/lib/letsencrypt:/var/lib/letsencrypt \
       -v /etc/letsencrypt:/etc/letsencrypt \
+      -v /var/log/letsencrypt:/var/log/letsencrypt \
+      -v /etc/letsencrypt/secrets:/run/secrets:ro \
       --cap-drop=all \
       coldfix/certbot-dns-netcup certbot certonly \
         --authenticator dns-netcup \
-        --dns-netcup-propagation-seconds 900 \
-        --dns-netcup-credentials /var/lib/letsencrypt/netcup_credentials.ini \
+        --dns-netcup-credentials /run/secrets/netcup.ini \
+        --dns-netcup-propagation-seconds 1200 \
         --keep-until-expiring --non-interactive --expand \
         --server https://acme-v02.api.letsencrypt.org/directory \
         --agree-tos --email "webmaster@example.com" \
         -d example.com -d '*.example.com'
 
-You may want to change the volumes ``/var/lib/letsencrypt`` and
-``/etc/letsencrypt`` to local directories where the certificates and
-configuration should be stored.
+Place your credentials_ in ``/etc/letsencrypt/secrets/netcup.ini``. You may
+want to change the mounted host directories to local directories where the
+certificates and configuration should be stored.
+
+
+Rootless Podman
+~~~~~~~~~~~~~~~
+
+Set up a persistent directory where your certbot configuration will be kept::
+
+    CERTBOT_HOME="$HOME/.local/share/certs/example.com"
+
+    mkdir -p "$CERTBOT_HOME"/{config,work,logs,secrets}
+
+Then place your credentials_ in ``$CERTBOT_HOME/secrets/netcup.ini`` and
+restrict permissions::
+
+    chmod 600 "$CERTBOT_HOME/secrets/netcup.ini"
+
+To request a certificate for both ``example.com`` and ``*.example.com``,
+replace the domain names and email address below::
+
+    podman run --rm \
+      --cap-drop=all \
+      -v "$CERTBOT_HOME/config:/etc/letsencrypt:Z" \
+      -v "$CERTBOT_HOME/work:/var/lib/letsencrypt:Z" \
+      -v "$CERTBOT_HOME/logs:/var/log/letsencrypt:Z" \
+      -v "$CERTBOT_HOME/secrets:/run/secrets:ro,Z" \
+      docker.io/coldfix/certbot-dns-netcup:latest \
+      certbot certonly \
+        --authenticator dns-netcup \
+        --dns-netcup-credentials /run/secrets/netcup.ini \
+        --dns-netcup-propagation-seconds 1200 \
+        --cert-name example.com \
+        --non-interactive \
+        --agree-tos \
+        --email admin@example.com \
+        -d example.com \
+        -d '*.example.com'
+
+The ``:Z`` mount option handles SELinux labeling on systems such as Fedora.
+
+The certificate and private key are available on the host at
+``$CERTBOT_HOME/config/live/example.com/fullchain.pem`` and
+``$CERTBOT_HOME/config/live/example.com/privkey.pem``.
+
+Certificate renewal
+~~~~~~~~~~~~~~~~~~~
+
+For certificate renewal, you can rerun the same command in the same
+environment (e.g. docker + mounts) as was used during the initial request.
+
+However, since certbot remembers the authenticator and credentials path,
+the following is enough as well::
+
+    certbot renew --non-interactive
+
+For the podman example above, the full command would be::
+
+    podman run --rm \
+      --cap-drop=all \
+      -v "$CERTBOT_HOME/config:/etc/letsencrypt:Z" \
+      -v "$CERTBOT_HOME/work:/var/lib/letsencrypt:Z" \
+      -v "$CERTBOT_HOME/logs:/var/log/letsencrypt:Z" \
+      -v "$CERTBOT_HOME/secrets:/run/secrets:ro,Z" \
+      docker.io/coldfix/certbot-dns-netcup:latest \
+      certbot renew --non-interactive
+
+Schedule renewal regularly, and reload your web server after a certificate
+is renewed, e.g. using ``--deploy-hook "systemctl reload nginx"``.
 
 
 .. Badges:
 
 .. |Version| image::   https://img.shields.io/pypi/v/certbot-dns-netcup.svg
-   :target:            https://pypi.python.org/pypi/certbot-dns-netcup
+   :target:            https://pypi.org/project/certbot-dns-netcup
    :alt:               Version
 
 .. |License| image::   https://img.shields.io/pypi/l/certbot-dns-netcup.svg
@@ -230,5 +300,5 @@ configuration should be stored.
    :alt:               License: Apache
 
 .. |ImageSize| image:: https://img.shields.io/docker/image-size/coldfix/certbot-dns-netcup
-   :target:            https://hub.docker.com/repository/docker/coldfix/certbot-dns-netcup
+   :target:            https://hub.docker.com/r/coldfix/certbot-dns-netcup
    :alt:               Docker image size
