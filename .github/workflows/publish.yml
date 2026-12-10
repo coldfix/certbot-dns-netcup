@@ -2,6 +2,11 @@ name: Build and publish
 on:
   push:
   pull_request:
+  workflow_dispatch:
+  schedule:
+    # Weekly rebuild to pick up updates of the certbot base image
+    #        MM HH DD MM DOW
+    - cron: '22  2  *  *   5'
 
 jobs:
   build:
@@ -35,7 +40,7 @@ jobs:
   docker:
     name: Upload docker image
     runs-on: ubuntu-latest
-    if: github.event_name == 'push'
+    if: github.event_name != 'pull_request'
 
     strategy:
       matrix:
@@ -107,6 +112,7 @@ jobs:
   snap:
     name: Upload to snapcraft.io
     runs-on: ubuntu-latest
+    if: github.event_name != 'schedule'
     steps:
       - uses: actions/checkout@v7
       - uses: snapcore/action-build@v1
@@ -118,3 +124,15 @@ jobs:
         with:
           snap: ${{ steps.build.outputs.snap }}
           release: stable
+
+  keepalive:
+    name: Keep scheduled workflow enabled
+    runs-on: ubuntu-latest
+    if: github.event_name == 'schedule'
+    permissions:
+      actions: write
+    steps:
+      # Prevent GitHub from disabling the schedule after 60 days of inactivity
+      - run: gh api -X PUT repos/${{ github.repository }}/actions/workflows/publish.yml/enable
+        env:
+          GH_TOKEN: ${{ github.token }}
